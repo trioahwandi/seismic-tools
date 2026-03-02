@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Seismic Tools</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.9.0/ethers.umd.min.js"></script>
+<style>
+:root {
+  --bg:     #161616;
+  --s1:     #1e1518;
+  --s2:     #251a1f;
+  --b1:     #2e1f27;
+  --b2:     #3d2a34;
+  --plum:   #523040;
+  --mauve:  #825A6D;
+  --gold:   #A6924D;
+  --gold2:  rgba(166,146,77,0.12);
+  --cream:  #D1CCBF;
+  --text:   #a89f96;
+  --muted:  #5a4a50;
+  --muted2: #7a6068;
+  --green:  #6dbf8a;
+  --red:    #bf6d6d;
+  --orange: #c97a4a;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+.bg{position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 100% 70% at 0% 0%,rgba(82,48,64,0.4) 0%,transparent 55%),
+    radial-gradient(ellipse 60% 50% at 100% 100%,rgba(130,90,109,0.15) 0%,transparent 55%);}
+.noise{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.025;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:200px 200px;}
+
+.wrap{max-width:1000px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+
+/* ── Header ── */
+header{border-bottom:1px solid var(--b1);background:rgba(22,16,18,0.92);backdrop-filter:blur(24px);position:sticky;top:0;z-index:200}
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 0;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo-icon{width:34px;height:34px;background:linear-gradient(135deg,rgba(82,48,64,.9),rgba(166,146,77,.3));border:1px solid rgba(166,146,77,.4);border-radius:9px;display:flex;align-items:center;justify-content:center}
+.logo-name{font-size:17px;font-weight:800;color:var(--cream);letter-spacing:-.4px}
+.logo-name em{font-style:normal;color:var(--gold)}
+.tag{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;background:var(--gold2);border:1px solid rgba(166,146,77,.3);color:var(--gold);padding:3px 8px;border-radius:20px;text-transform:uppercase}
+.net-badge{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted2);display:flex;align-items:center;gap:6px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── Nav tabs ── */
+.nav{display:flex;gap:4px;background:rgba(0,0,0,.2);border:1px solid var(--b1);border-radius:12px;padding:4px;margin:20px 0 0}
+.nav-btn{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:var(--muted2);background:transparent;border:none;border-radius:8px;padding:9px 18px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.nav-btn:hover{color:var(--cream);background:rgba(255,255,255,.04)}
+.nav-btn.active{color:var(--cream);background:var(--s1);border:1px solid var(--b2);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+.nav-btn.active .nav-icon{filter:none;opacity:1}
+.nav-icon{font-size:14px;opacity:.6}
+@media(max-width:600px){.nav-btn span{display:none}.nav-btn{padding:9px 14px}}
+
+/* ── Wave bar ── */
+.wavebar{height:1px;background:linear-gradient(90deg,transparent,var(--plum) 20%,var(--mauve) 45%,var(--gold) 60%,var(--mauve) 80%,transparent);background-size:300% 100%;animation:wavemove 6s linear infinite;margin:28px 0;opacity:.7}
+@keyframes wavemove{0%{background-position:-100% 0}100%{background-position:200% 0}}
+
+/* ── Pages ── */
+.page{display:none;animation:fadeUp .35s ease}
+.page.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Shared components ── */
+.page-hero{text-align:center;padding:36px 0 28px}
+.hero-eyebrow{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:3px;color:var(--gold);text-transform:uppercase;margin-bottom:12px;opacity:.8}
+.hero-title{font-size:clamp(24px,5vw,42px);font-weight:800;color:var(--cream);line-height:1.1;letter-spacing:-1px;margin-bottom:10px}
+.hero-title span{color:var(--gold)}
+.hero-sub{font-size:13px;color:var(--muted2);line-height:1.7;max-width:480px;margin:0 auto}
+
+.box{background:var(--s1);border:1px solid var(--b2);border-radius:16px;padding:22px;margin-bottom:24px;position:relative;overflow:hidden}
+.box::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(82,48,64,.15) 0%,transparent 60%);pointer-events:none}
+
+.input-label{font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:9px;display:block;position:relative;z-index:1}
+.input-row{display:flex;gap:10px;position:relative;z-index:1}
+.main-input{flex:1;background:rgba(0,0,0,.3);border:1px solid var(--b2);border-radius:12px;padding:13px 16px;font-family:'Space Mono',monospace;font-size:12px;color:var(--cream);outline:none;transition:border-color .25s,box-shadow .25s}
+.main-input::placeholder{color:var(--muted)}
+.main-input:focus{border-color:rgba(166,146,77,.5);box-shadow:0 0 0 3px rgba(166,146,77,.07)}
+.main-btn{padding:13px 22px;background:linear-gradient(135deg,var(--plum),var(--mauve));border:1px solid rgba(166,146,77,.2);border-radius:12px;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;color:var(--cream);cursor:pointer;white-space:nowrap;transition:all .2s}
+.main-btn:hover{box-shadow:0 4px 20px rgba(130,90,109,.35);transform:translateY(-1px)}
+.main-btn:active{transform:scale(.97)}
+
+.sec-btn{font-family:'Space Mono',monospace;font-size:10px;color:var(--gold);background:var(--gold2);border:1px solid rgba(166,146,77,.2);border-radius:6px;padding:5px 12px;cursor:pointer;transition:all .2s}
+.sec-btn:hover{background:rgba(166,146,77,.18);border-color:rgba(166,146,77,.4)}
+
+.sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.sec-title{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted2);display:flex;align-items:center;gap:8px}
+.sec-title::before{content:'';width:3px;height:14px;background:var(--gold);border-radius:2px}
+
+/* Stats */
+.stats{display:grid;gap:12px;margin-bottom:24px}
+.stats-4{grid-template-columns:repeat(4,1fr)}
+.stats-3{grid-template-columns:repeat(3,1fr)}
+@media(max-width:700px){.stats-4,.stats-3{grid-template-columns:1fr 1fr}}
+.stat{background:var(--s1);border:1px solid var(--b1);border-radius:12px;padding:16px 18px;position:relative;overflow:hidden;transition:transform .2s,border-color .3s}
+.stat:hover{transform:translateY(-2px);border-color:var(--b2)}
+.stat::after{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,var(--gold),transparent);opacity:0;transition:opacity .3s}
+.stat:hover::after{opacity:1}
+.stat-l{font-size:10px;font-weight:600;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.stat-v{font-family:'Space Mono',monospace;font-size:22px;font-weight:700;color:var(--cream)}
+.stat-v.gold{color:var(--gold)}
+.stat-v.mauve{color:var(--mauve)}
+.stat-v.green{color:var(--green)}
+.stat-v.orange{color:var(--orange)}
+.stat-s{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-top:4px}
+
+/* Table */
+.tbl-wrap{background:var(--s1);border:1px solid var(--b1);border-radius:14px;overflow:hidden;margin-bottom:24px}
+table{width:100%;border-collapse:collapse}
+thead th{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);text-align:left;padding:12px 18px;background:rgba(255,255,255,.015);border-bottom:1px solid var(--b1)}
+tbody td{font-family:'Space Mono',monospace;font-size:11px;color:var(--text);padding:12px 18px;border-bottom:1px solid rgba(30,16,22,.8)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(130,90,109,.05)}
+.hash-link{color:var(--gold);cursor:pointer;font-size:11px}
+.hash-link:hover{text-decoration:underline}
+.num-badge{background:rgba(82,48,64,.4);color:var(--mauve);border-radius:5px;padding:2px 7px;font-size:10px}
+.age-text{color:var(--muted);font-size:10px}
+
+/* Wave canvas */
+.wave-viz{background:var(--s1);border:1px solid var(--b1);border-radius:14px;padding:18px;margin-bottom:24px}
+.wave-canvas{width:100%;height:70px;display:block}
+
+/* Two col */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:800px){.two-col{grid-template-columns:1fr}}
+
+/* Err */
+.err{font-family:'Space Mono',monospace;font-size:11px;color:var(--orange);background:rgba(201,122,74,.06);border:1px solid rgba(201,122,74,.2);border-radius:8px;padding:10px 16px;margin-bottom:16px;display:none}
+.err.show{display:block}
+
+/* Result card */
+.result-card{background:var(--s1);border:1px solid var(--b1);border-radius:16px;padding:24px;margin-bottom:24px;display:none}
+.result-card.show{display:block;animation:fadeUp .3s ease}
+.verdict{display:flex;align-items:center;gap:14px;margin-bottom:20px;padding:16px 20px;border-radius:12px;border:1px solid}
+.verdict.encrypted{background:rgba(109,191,138,.06);border-color:rgba(109,191,138,.25)}
+.verdict.standard{background:rgba(166,146,77,.06);border-color:rgba(166,146,77,.25)}
+.verdict.wallet{background:rgba(130,90,109,.08);border-color:rgba(130,90,109,.3)}
+.verdict-icon{font-size:28px;flex-shrink:0}
+.verdict-title{font-size:16px;font-weight:800;color:var(--cream);margin-bottom:3px}
+.verdict-title.encrypted{color:var(--green)}
+.verdict-title.standard{color:var(--gold)}
+.verdict-title.wallet{color:var(--mauve)}
+.verdict-desc{font-size:12px;color:var(--muted2);line-height:1.5}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+@media(max-width:500px){.info-grid{grid-template-columns:1fr}}
+.info-item{background:rgba(0,0,0,.2);border:1px solid var(--b1);border-radius:10px;padding:12px 14px}
+.info-key{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.info-val{font-family:'Space Mono',monospace;font-size:11px;color:var(--cream);word-break:break-all}
+.info-val.green{color:var(--green)}.info-val.gold{color:var(--gold)}.info-val.mauve{color:var(--mauve)}.info-val.red{color:var(--red)}.info-val.muted{color:var(--muted2)}
+.score-wrap{margin-bottom:20px}
+.score-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px}
+.score-lbl{font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.score-num{font-family:'Space Mono',monospace;font-size:12px;font-weight:700}
+.score-num.high{color:var(--green)}.score-num.mid{color:var(--gold)}.score-num.low{color:var(--red)}
+.score-track{height:5px;background:var(--b1);border-radius:99px;overflow:hidden}
+.score-fill{height:100%;border-radius:99px;transition:width 1s cubic-bezier(.34,1.56,.64,1);background:linear-gradient(90deg,var(--plum),var(--mauve),var(--gold))}
+.signals-title{font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.signals-title::before{content:'';width:3px;height:12px;background:var(--gold);border-radius:2px}
+.signal{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:rgba(0,0,0,.15);border:1px solid var(--b1);border-radius:8px;margin-bottom:7px}
+.signal.found{border-color:rgba(109,191,138,.15);background:rgba(109,191,138,.04)}
+.signal.found .signal-name{color:var(--green)}
+.signal.notfound{opacity:.45}
+.signal-icon{font-size:14px;flex-shrink:0;margin-top:1px}
+.signal-name{font-size:11px;font-weight:700;color:var(--cream);margin-bottom:2px}
+.signal-desc{font-size:10px;color:var(--muted2);line-height:1.5}
+
+/* Leaderboard */
+.rank{font-size:15px;font-weight:800;width:36px;text-align:center}
+.rank-1{color:#FFD700;text-shadow:0 0 10px rgba(255,215,0,.4)}
+.rank-2{color:#C0C0C0}
+.rank-3{color:#CD7F32}
+.rank-n{color:var(--muted)}
+.addr-cell{color:var(--gold);cursor:pointer}
+.addr-cell:hover{text-decoration:underline}
+.tx-bar-wrap{display:flex;align-items:center;gap:8px}
+.tx-bar{height:4px;border-radius:99px;background:linear-gradient(90deg,var(--plum),var(--gold));min-width:4px;transition:width .8s cubic-bezier(.34,1.56,.64,1)}
+.tx-num{color:var(--cream);font-weight:700}
+.badge-enc{background:rgba(109,191,138,.12);color:var(--green);border:1px solid rgba(109,191,138,.2);border-radius:4px;padding:2px 6px;font-size:9px;letter-spacing:1px}
+.badge-std{background:rgba(166,146,77,.1);color:var(--gold);border:1px solid rgba(166,146,77,.2);border-radius:4px;padding:2px 6px;font-size:9px;letter-spacing:1px}
+.empty-state{text-align:center;padding:44px 20px;color:var(--muted)}
+.empty-icon{font-size:36px;margin-bottom:12px}
+.empty-title{font-size:13px;font-weight:700;color:var(--muted2);margin-bottom:6px}
+.empty-desc{font-size:11px;font-family:'Space Mono',monospace;line-height:1.6}
+.add-hint{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);margin-top:9px;position:relative;z-index:1}
+.lb-actions{display:flex;gap:8px}
+
+/* Ornament */
+.ornament{display:flex;align-items:center;gap:14px;margin:24px 0;opacity:.35}
+.ornament::before,.ornament::after{content:'';flex:1;height:1px}
+.ornament::before{background:linear-gradient(90deg,transparent,var(--gold))}
+.ornament::after{background:linear-gradient(90deg,var(--gold),transparent)}
+.ornament span{font-family:'Space Mono',monospace;font-size:9px;color:var(--gold);letter-spacing:3px;white-space:nowrap}
+
+/* Spinner */
+.spinner{width:14px;height:14px;border:2px solid rgba(166,146,77,.2);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;display:inline-block;vertical-align:middle;margin-right:6px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Toast */
+.toast{position:fixed;bottom:22px;right:22px;z-index:999;background:var(--s2);border:1px solid rgba(166,146,77,.25);border-radius:10px;padding:10px 16px;font-family:'Space Mono',monospace;font-size:11px;color:var(--gold);transform:translateY(60px);opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1)}
+.toast.show{transform:translateY(0);opacity:1}
+
+/* Footer */
+footer{border-top:1px solid var(--b1);padding:20px 0 28px;margin-top:20px}
+.foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.foot-l{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted)}
+.foot-links{display:flex;gap:18px;flex-wrap:wrap}
+.foot-links a{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);text-decoration:none;transition:color .2s}
+.foot-links a:hover{color:var(--gold)}
+
+.fade-in{animation:fadeUp .4s ease both}
+main{padding:0 0 48px}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="noise"></div>
+
+<header>
+  <div class="wrap">
+    <div class="hdr">
+      <a class="logo" href="#">
+        <div class="logo-icon">
+          <svg viewBox="0 0 20 20" fill="none" width="20" height="20">
+            <path d="M2 10 Q5 5 8 10 Q11 15 14 10 Q17 5 18 10" stroke="#A6924D" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <circle cx="10" cy="10" r="2" fill="#A6924D"/>
+          </svg>
+        </div>
+        <span class="logo-name">Seismic<em>Tools</em></span>
+        <span class="tag">Testnet</span>
+      </a>
+      <div class="net-badge">
+        <div class="dot"></div>
+        <span id="netStatus">Chain 5124</span>
+      </div>
+    </div>
+    <!-- Nav -->
+    <nav>
+      <div class="nav">
+        <button class="nav-btn active" onclick="switchPage('dashboard')">
+          <span class="nav-icon">🌊</span><span>Dashboard</span>
+        </button>
+        <button class="nav-btn" onclick="switchPage('privacy')">
+          <span class="nav-icon">🔐</span><span>Privacy Checker</span>
+        </button>
+        <button class="nav-btn" onclick="switchPage('leaderboard')">
+          <span class="nav-icon">🏆</span><span>Leaderboard</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="wavebar"></div>
+
+    <!-- ═══════════════════════════════════════
+         PAGE: DASHBOARD
+    ═══════════════════════════════════════ -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-hero">
+        <div class="hero-eyebrow">Live Network Data</div>
+        <h1 class="hero-title">Seismic <span>Testnet</span> Explorer</h1>
+        <p class="hero-sub">Real-time blocks, transactions, and network stats from Seismic Testnet.</p>
+      </div>
+
+      <div class="stats stats-4">
+        <div class="stat">
+          <div class="stat-l">Latest Block</div>
+          <div class="stat-v gold" id="d-latestBlock">—</div>
+          <div class="stat-s" id="d-blockAge">waiting…</div>
+        </div>
+        <div class="stat">
+          <div class="stat-l">Gas Price</div>
+          <div class="stat-v mauve" id="d-gasPrice">—</div>
+          <div class="stat-s">Gwei</div>
+        </div>
+        <div class="stat">
+          <div class="stat-l">Tx in Latest</div>
+          <div class="stat-v green" id="d-txCount">—</div>
+          <div class="stat-s">transactions</div>
+        </div>
+        <div class="stat">
+          <div class="stat-l">Block Time</div>
+          <div class="stat-v orange">~600</div>
+          <div class="stat-s">milliseconds</div>
+        </div>
+      </div>
+
+      <div class="wave-viz">
+        <div class="sec-hdr" style="margin-bottom:10px">
+          <div class="sec-title">Block Activity</div>
+          <span style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted)">last 20 blocks</span>
+        </div>
+        <canvas class="wave-canvas" id="waveCanvas"></canvas>
+      </div>
+
+      <div class="two-col">
+        <div>
+          <div class="sec-hdr">
+            <div class="sec-title">Latest Blocks</div>
+            <button class="sec-btn" id="d-refreshBlocks">↻ Refresh</button>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Block</th><th>Txns</th><th>Validator</th><th>Age</th></tr></thead>
+              <tbody id="d-blocksBody"><tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;font-family:'Space Mono',monospace;font-size:11px">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div class="sec-hdr"><div class="sec-title">Network Info</div></div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Property</th><th>Value</th></tr></thead>
+              <tbody>
+                <tr><td style="color:var(--muted)">Network</td><td style="color:var(--cream)">Seismic Testnet</td></tr>
+                <tr><td style="color:var(--muted)">Chain ID</td><td style="color:var(--gold)">5124 (0x1404)</td></tr>
+                <tr><td style="color:var(--muted)">Chain Type</td><td style="color:var(--cream)">EVM L1</td></tr>
+                <tr><td style="color:var(--muted)">Block Time</td><td style="color:var(--green)">~600ms</td></tr>
+                <tr><td style="color:var(--muted)">Finality</td><td style="color:var(--cream)">1 block</td></tr>
+                <tr><td style="color:var(--muted)">RPC (HTTP)</td><td style="color:var(--mauve);font-size:10px">gcp-2.seismictest.net/rpc</td></tr>
+                <tr><td style="color:var(--muted)">RPC (WS)</td><td style="color:var(--mauve);font-size:10px">gcp-2.seismictest.net/ws</td></tr>
+                <tr><td style="color:var(--muted)">Explorer</td><td><a href="https://seismic-testnet.socialscan.io/" target="_blank" class="hash-link">socialscan.io ↗</a></td></tr>
+                <tr><td style="color:var(--muted)">Faucet</td><td><a href="https://faucet.seismictest.net/" target="_blank" class="hash-link">faucet.seismictest.net ↗</a></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-hdr">
+        <div class="sec-title">Transactions (Latest Block)</div>
+        <button class="sec-btn" id="d-refreshTx">↻ Refresh</button>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Tx Hash</th><th>From</th><th>To</th><th>Value (ETH)</th></tr></thead>
+          <tbody id="d-txBody"><tr><td colspan="4" style="text-align:center;color:var(--muted);padding:24px;font-family:'Space Mono',monospace;font-size:11px">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         PAGE: PRIVACY CHECKER
+    ═══════════════════════════════════════ -->
+    <div class="page" id="page-privacy">
+      <div class="page-hero">
+        <div class="hero-eyebrow">Privacy Analysis</div>
+        <h1 class="hero-title">Is this contract <span>encrypted?</span></h1>
+        <p class="hero-sub">Paste any contract or wallet address — we'll analyze whether it uses Seismic's encrypted shielded types.</p>
+      </div>
+
+      <div class="box">
+        <label class="input-label">Contract or Wallet Address</label>
+        <div class="input-row">
+          <input class="main-input" id="p-addrInput" placeholder="0x… paste address here" autocomplete="off" spellcheck="false"/>
+          <button class="main-btn" id="p-checkBtn">Check Privacy</button>
+        </div>
+      </div>
+
+      <div class="err" id="p-err"></div>
+
+      <div class="result-card" id="p-result">
+        <div class="verdict" id="p-verdictBox">
+          <div class="verdict-icon" id="p-verdictIcon"></div>
+          <div>
+            <div class="verdict-title" id="p-verdictTitle"></div>
+            <div class="verdict-desc" id="p-verdictDesc"></div>
+          </div>
+        </div>
+        <div class="score-wrap" id="p-scoreWrap" style="display:none">
+          <div class="score-hdr">
+            <span class="score-lbl">Privacy Score</span>
+            <span class="score-num" id="p-scoreNum"></span>
+          </div>
+          <div class="score-track"><div class="score-fill" id="p-scoreFill" style="width:0%"></div></div>
+        </div>
+        <div class="info-grid" id="p-infoGrid"></div>
+        <div id="p-signalsSection" style="display:none">
+          <div class="ornament"><span>◆ PRIVACY SIGNALS ◆</span></div>
+          <div class="signals-title">Detection Results</div>
+          <div id="p-signalList"></div>
+        </div>
+      </div>
+
+      <div class="ornament"><span>◆ HOW IT WORKS ◆</span></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:32px">
+        <div class="stat" style="padding:18px">
+          <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--gold);letter-spacing:2px;margin-bottom:8px">01 —</div>
+          <div style="font-size:12px;font-weight:700;color:var(--cream);margin-bottom:5px">Fetch Bytecode</div>
+          <div style="font-size:11px;color:var(--muted2);line-height:1.6">Pull deployed bytecode from Seismic Testnet RPC.</div>
+        </div>
+        <div class="stat" style="padding:18px">
+          <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--gold);letter-spacing:2px;margin-bottom:8px">02 —</div>
+          <div style="font-size:12px;font-weight:700;color:var(--cream);margin-bottom:5px">Scan Signals</div>
+          <div style="font-size:11px;color:var(--muted2);line-height:1.6">Scan for Seismic precompile calls (0x66–0x6a).</div>
+        </div>
+        <div class="stat" style="padding:18px">
+          <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--gold);letter-spacing:2px;margin-bottom:8px">03 —</div>
+          <div style="font-size:12px;font-weight:700;color:var(--cream);margin-bottom:5px">Privacy Verdict</div>
+          <div style="font-size:11px;color:var(--muted2);line-height:1.6">Give score & label: Encrypted, Standard, or Wallet.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════
+         PAGE: LEADERBOARD
+    ═══════════════════════════════════════ -->
+    <div class="page" id="page-leaderboard">
+      <div class="page-hero">
+        <div class="hero-eyebrow">Seismic Testnet</div>
+        <h1 class="hero-title">Who's the most <span>active?</span></h1>
+        <p class="hero-sub">Add wallet addresses to track and rank activity on Seismic Testnet.</p>
+      </div>
+
+      <div class="box">
+        <label class="input-label">Add Wallet to Leaderboard</label>
+        <div class="input-row">
+          <input class="main-input" id="l-addrInput" placeholder="0x… paste wallet address" autocomplete="off" spellcheck="false"/>
+          <button class="main-btn" id="l-addBtn">+ Add</button>
+        </div>
+        <div class="add-hint">Add multiple wallets to compare — yours, friends, or known Seismic devs!</div>
+      </div>
+
+      <div class="err" id="l-err"></div>
+
+      <div class="stats stats-3">
+        <div class="stat">
+          <div class="stat-l">Wallets Tracked</div>
+          <div class="stat-v gold" id="l-statTotal">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-l">Total Transactions</div>
+          <div class="stat-v mauve" id="l-statTx">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-l">Top Wallet Tx</div>
+          <div class="stat-v green" id="l-statTop">—</div>
+        </div>
+      </div>
+
+      <div class="sec-hdr">
+        <div class="sec-title">Rankings</div>
+        <div class="lb-actions">
+          <button class="sec-btn" id="l-refreshBtn">↻ Refresh All</button>
+          <button class="sec-btn" id="l-clearBtn">✕ Clear</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th style="width:46px">Rank</th><th>Wallet</th><th>Transactions</th><th>Balance</th><th>Type</th></tr></thead>
+          <tbody id="l-body">
+            <tr><td colspan="5"><div class="empty-state"><div class="empty-icon">🏆</div><div class="empty-title">No wallets yet</div><div class="empty-desc">Add a wallet above to start!</div></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /wrap -->
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="foot-l">Seismic Tools · Community Built · Chain 5124</div>
+      <div class="foot-links">
+        <a href="https://docs.seismic.systems/" target="_blank">Docs ↗</a>
+        <a href="https://faucet.seismictest.net/" target="_blank">Faucet ↗</a>
+        <a href="https://seismic-testnet.socialscan.io/" target="_blank">Explorer ↗</a>
+        <a href="mailto:dev@seismic.systems">Support ↗</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const RPC = 'https://gcp-2.seismictest.net/rpc';
+let provider;
+let blockHistory = [];
+let lbWallets = JSON.parse(localStorage.getItem('seismic_lb_v2') || '[]');
+let dashInterval;
+
+// ── Utils ──
+const fmt = n => Number(n).toLocaleString();
+const shortHash = h => h ? h.slice(0,8)+'…'+h.slice(-6) : '—';
+const shortAddr = a => a ? a.slice(0,7)+'…'+a.slice(-5) : '—';
+function timeAgo(ts){
+  let t=Number(ts); if(t>1e12) t=Math.floor(t/1000);
+  const d=Math.floor(Date.now()/1000)-t;
+  if(d<60) return d+'s ago';
+  if(d<3600) return Math.floor(d/60)+'m ago';
+  return Math.floor(d/3600)+'h ago';
+}
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+function showErr(id,msg){
+  const el=document.getElementById(id);
+  el.textContent='⚠ '+msg; el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'),5000);
+}
+function copyText(txt){ navigator.clipboard.writeText(txt).then(()=>showToast('Copied!')); }
+
+// ── Page switching ──
+function switchPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b=>{
+    if(b.getAttribute('onclick').includes(name)) b.classList.add('active');
+  });
+  if(name==='dashboard') startDashboard();
+  else stopDashboard();
+}
+
+// ══════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════
+function drawWave(){
+  const canvas=document.getElementById('waveCanvas');
+  if(!canvas) return;
+  const ctx=canvas.getContext('2d');
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=canvas.offsetWidth*dpr; canvas.height=canvas.offsetHeight*dpr;
+  ctx.scale(dpr,dpr);
+  const W=canvas.offsetWidth,H=canvas.offsetHeight;
+  ctx.clearRect(0,0,W,H);
+  if(!blockHistory.length){
+    ctx.beginPath();ctx.moveTo(0,H/2);ctx.lineTo(W,H/2);
+    ctx.strokeStyle='rgba(166,146,77,0.2)';ctx.lineWidth=1.5;ctx.stroke();return;
+  }
+  const vals=blockHistory.slice(-20).map(b=>Number(b.txCount));
+  const max=Math.max(...vals,1);
+  const step=W/Math.max(vals.length-1,1);
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'rgba(130,90,109,0.3)');
+  grad.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.beginPath();
+  vals.forEach((v,i)=>{const x=i*step,y=H-(v/max)*(H*.82)-H*.08;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
+  ctx.lineTo((vals.length-1)*step,H);ctx.lineTo(0,H);ctx.closePath();
+  ctx.fillStyle=grad;ctx.fill();
+  ctx.beginPath();
+  vals.forEach((v,i)=>{const x=i*step,y=H-(v/max)*(H*.82)-H*.08;i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
+  ctx.strokeStyle='#A6924D';ctx.lineWidth=1.5;ctx.lineJoin='round';ctx.stroke();
+  vals.forEach((v,i)=>{const x=i*step,y=H-(v/max)*(H*.82)-H*.08;ctx.beginPath();ctx.arc(x,y,2.5,0,Math.PI*2);ctx.fillStyle='#A6924D';ctx.fill();});
+}
+
+async function fetchDashboard(){
+  try{
+    const bn=await provider.getBlockNumber();
+    document.getElementById('d-latestBlock').textContent=fmt(bn);
+    const promises=[];
+    for(let i=0;i<10;i++) if(bn-i>=0) promises.push(provider.getBlock(bn-i,true));
+    const blocks=(await Promise.all(promises)).filter(Boolean);
+    blocks.forEach(b=>{if(!blockHistory.find(x=>x.num===b.number)) blockHistory.push({num:b.number,txCount:b.transactions?.length||0,ts:b.timestamp});});
+    blockHistory.sort((a,b)=>a.num-b.num);
+    if(blockHistory.length>40) blockHistory=blockHistory.slice(-40);
+    drawWave();
+    const latest=blocks[0];
+    if(latest){
+      document.getElementById('d-txCount').textContent=latest.transactions?.length||0;
+      document.getElementById('d-blockAge').textContent=timeAgo(latest.timestamp);
+    }
+    document.getElementById('d-blocksBody').innerHTML=blocks.slice(0,8).map(b=>`
+      <tr class="fade-in">
+        <td style="color:var(--cream);font-weight:700">${fmt(b.number)}</td>
+        <td><span class="num-badge">${b.transactions?.length||0}</span></td>
+        <td class="age-text">${shortAddr(b.miner||b.author||'0x???')}</td>
+        <td class="age-text">${timeAgo(b.timestamp)}</td>
+      </tr>`).join('');
+    await fetchTxns(blocks[0]);
+    document.getElementById('netStatus').textContent='Live · Chain 5124';
+    // Gas
+    const gp=await provider.getFeeData();
+    document.getElementById('d-gasPrice').textContent=parseFloat(ethers.formatUnits(gp.gasPrice||0n,'gwei')).toFixed(3);
+  }catch(e){ document.getElementById('netStatus').textContent='Offline'; }
+}
+
+async function fetchTxns(block){
+  const tbody=document.getElementById('d-txBody');
+  if(!block||!block.transactions?.length){
+    tbody.innerHTML='<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:20px;font-family:Space Mono,monospace;font-size:11px">No transactions in latest block</td></tr>';
+    return;
+  }
+  tbody.innerHTML=block.transactions.slice(0,8).map(tx=>{
+    const hash=typeof tx==='string'?tx:tx.hash;
+    const from=typeof tx==='object'?shortAddr(tx.from):'—';
+    const to=typeof tx==='object'?shortAddr(tx.to):'—';
+    const val=typeof tx==='object'&&tx.value!=null?parseFloat(ethers.formatEther(tx.value)).toFixed(4):'—';
+    return `<tr class="fade-in">
+      <td><span class="hash-link" onclick="copyText('${hash}')">${shortHash(hash)}</span></td>
+      <td style="color:var(--muted2)">${from}</td>
+      <td style="color:var(--muted2)">${to}</td>
+      <td style="color:var(--green)">${val}</td>
+    </tr>`;
+  }).join('');
+}
+
+function startDashboard(){
+  fetchDashboard();
+  if(!dashInterval) dashInterval=setInterval(fetchDashboard,3000);
+}
+function stopDashboard(){
+  clearInterval(dashInterval); dashInterval=null;
+}
+
+document.getElementById('d-refreshBlocks').addEventListener('click',fetchDashboard);
+document.getElementById('d-refreshTx').addEventListener('click',async()=>{
+  const bn=await provider.getBlockNumber();
+  const b=await provider.getBlock(bn,true);
+  fetchTxns(b);
+});
+
+// ══════════════════════════════════════
+// PRIVACY CHECKER
+// ══════════════════════════════════════
+const SIGNALS=[
+  {id:'enc',name:'Encrypt Precompile (0x66)',desc:"Contract calls Seismic's encryption precompile.",short:'66'},
+  {id:'dec',name:'Decrypt Precompile (0x67)',desc:"Contract calls Seismic's decryption precompile.",short:'67'},
+  {id:'rnd',name:'Random Precompile (0x68)',desc:'Secure random number generation — common in privacy contracts.',short:'68'},
+  {id:'ecdh',name:'ECDH Precompile (0x69)',desc:'Elliptic-curve key exchange for encrypted communication.',short:'69'},
+  {id:'aes',name:'AES-GCM Precompile (0x6a)',desc:'AES-GCM encryption for encrypted event data.',short:'6a'},
+  {id:'shield',name:'Shielded Storage Pattern',desc:'Patterns consistent with suint/sbool/saddress shielded types.',short:'sload'},
+];
+
+function scanBytecode(hex){
+  const lower=hex.toLowerCase();
+  const found=[];
+  ['66','67','68','69','6a','6b'].forEach(pc=>{
+    const pat='0000000000000000000000000000000000000'+pc.padStart(2,'0');
+    if(lower.includes(pat)) found.push(pc);
+  });
+  const hasShield=(lower.match(/54/g)||[]).length>8&&(lower.match(/fa/g)||[]).length>2&&lower.length>500;
+  return{found,hasShield,size:hex.length/2};
+}
+
+async function doPrivacyCheck(){
+  const addr=document.getElementById('p-addrInput').value.trim();
+  if(!addr) return;
+  if(!ethers.isAddress(addr)){showErr('p-err','Invalid address format.');return;}
+  const btn=document.getElementById('p-checkBtn');
+  btn.innerHTML='<span class="spinner"></span>Analyzing…';
+  btn.style.pointerEvents='none';
+  document.getElementById('p-result').classList.remove('show');
+  document.getElementById('p-err').classList.remove('show');
+  try{
+    const[bytecode,balance,txCount]=await Promise.all([provider.getCode(addr),provider.getBalance(addr),provider.getTransactionCount(addr)]);
+    const isContract=bytecode&&bytecode!=='0x'&&bytecode.length>2;
+    const balEth=parseFloat(ethers.formatEther(balance)).toFixed(6);
+    const vBox=document.getElementById('p-verdictBox');
+    const vIcon=document.getElementById('p-verdictIcon');
+    const vTitle=document.getElementById('p-verdictTitle');
+    const vDesc=document.getElementById('p-verdictDesc');
+    const infoGrid=document.getElementById('p-infoGrid');
+    const sigSec=document.getElementById('p-signalsSection');
+    const sigList=document.getElementById('p-signalList');
+    if(isContract){
+      const scan=scanBytecode(bytecode);
+      const total=scan.found.length+(scan.hasShield?1:0);
+      const isEnc=total>=1;
+      const score=Math.min(100,total*22+(scan.size>1000?15:5));
+      vBox.className='verdict '+(isEnc?'encrypted':'standard');
+      vIcon.textContent=isEnc?'🔐':'📄';
+      vTitle.className='verdict-title '+(isEnc?'encrypted':'standard');
+      vTitle.textContent=isEnc?'Encrypted Contract':'Standard Contract';
+      vDesc.textContent=isEnc?`${total} privacy signal${total>1?'s':''} detected in bytecode.`:'No Seismic privacy precompiles detected. Regular EVM contract.';
+      const sNum=document.getElementById('p-scoreNum');
+      const sFill=document.getElementById('p-scoreFill');
+      sNum.textContent=score+' / 100';
+      sNum.className='score-num '+(score>=60?'high':score>=30?'mid':'low');
+      setTimeout(()=>{sFill.style.width=score+'%';},100);
+      document.getElementById('p-scoreWrap').style.display='block';
+      infoGrid.innerHTML=[
+        {key:'Address',val:shortAddr(addr),cls:'gold'},
+        {key:'Type',val:'Smart Contract',cls:'mauve'},
+        {key:'Bytecode Size',val:scan.size.toLocaleString()+' bytes',cls:isEnc?'green':'muted'},
+        {key:'Balance',val:balEth+' ETH',cls:'muted'},
+        {key:'Privacy Signals',val:total+' found',cls:isEnc?'green':'red'},
+        {key:'Tx Count',val:txCount.toLocaleString(),cls:'muted'},
+      ].map(i=>`<div class="info-item"><div class="info-key">${i.key}</div><div class="info-val ${i.cls||''}">${i.val}</div></div>`).join('');
+      sigSec.style.display='block';
+      sigList.innerHTML=SIGNALS.map(sig=>{
+        const found=sig.id==='shield'?scan.hasShield:scan.found.includes(sig.short);
+        return`<div class="signal ${found?'found':'notfound'}">
+          <div class="signal-icon">${found?'✅':'○'}</div>
+          <div><div class="signal-name">${sig.name}</div><div class="signal-desc">${sig.desc}</div></div>
+        </div>`;
+      }).join('');
+    } else {
+      vBox.className='verdict wallet';
+      vIcon.textContent='👤';
+      vTitle.className='verdict-title wallet';
+      vTitle.textContent='Wallet Address (EOA)';
+      vDesc.textContent='Externally Owned Account — not a smart contract. Wallets interact with encrypted contracts but do not contain encrypted logic.';
+      document.getElementById('p-scoreWrap').style.display='none';
+      sigSec.style.display='none';
+      infoGrid.innerHTML=[
+        {key:'Address',val:shortAddr(addr),cls:'mauve'},
+        {key:'Type',val:'Wallet (EOA)',cls:'mauve'},
+        {key:'Balance',val:balEth+' ETH',cls:parseFloat(balEth)>0?'green':'muted'},
+        {key:'Tx Count',val:txCount.toLocaleString(),cls:'gold'},
+        {key:'Contract?',val:'No',cls:'muted'},
+        {key:'Network',val:'Seismic Testnet',cls:'muted'},
+      ].map(i=>`<div class="info-item"><div class="info-key">${i.key}</div><div class="info-val ${i.cls||''}">${i.val}</div></div>`).join('');
+    }
+    document.getElementById('p-result').classList.add('show');
+  }catch(e){showErr('p-err','Check failed: '+e.message);}
+  btn.textContent='Check Privacy';
+  btn.style.pointerEvents='';
+}
+
+document.getElementById('p-checkBtn').addEventListener('click',doPrivacyCheck);
+document.getElementById('p-addrInput').addEventListener('keydown',e=>{if(e.key==='Enter')doPrivacyCheck();});
+
+// ══════════════════════════════════════
+// LEADERBOARD
+// ══════════════════════════════════════
+function saveLb(){ localStorage.setItem('seismic_lb_v2',JSON.stringify(lbWallets)); }
+
+function renderLb(){
+  const tbody=document.getElementById('l-body');
+  if(!lbWallets.length){
+    tbody.innerHTML='<tr><td colspan="5"><div class="empty-state"><div class="empty-icon">🏆</div><div class="empty-title">No wallets yet</div><div class="empty-desc">Add a wallet above to start!</div></div></td></tr>';
+    document.getElementById('l-statTotal').textContent='0';
+    document.getElementById('l-statTx').textContent='0';
+    document.getElementById('l-statTop').textContent='—';
+    return;
+  }
+  const sorted=[...lbWallets].sort((a,b)=>(b.txCount||0)-(a.txCount||0));
+  const maxTx=Math.max(...sorted.map(w=>w.txCount||0),1);
+  const getRank=i=>i===0?'<span class="rank rank-1">🥇</span>':i===1?'<span class="rank rank-2">🥈</span>':i===2?'<span class="rank rank-3">🥉</span>':`<span class="rank rank-n">#${i+1}</span>`;
+  tbody.innerHTML=sorted.map((w,i)=>{
+    const bw=Math.max(4,Math.round(((w.txCount||0)/maxTx)*100));
+    const typeBadge=w.isContract?'<span class="badge-enc">CONTRACT</span>':'<span class="badge-std">WALLET</span>';
+    return`<tr class="fade-in">
+      <td>${getRank(i)}</td>
+      <td><span class="addr-cell" onclick="copyText('${w.addr}')" title="Click to copy">${shortAddr(w.addr)}</span></td>
+      <td><div class="tx-bar-wrap"><div class="tx-bar" style="width:${bw}px"></div><span class="tx-num">${(w.txCount||0).toLocaleString()}</span></div></td>
+      <td style="color:var(--muted2)">${w.balance||'—'} ETH</td>
+      <td>${typeBadge}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('l-statTotal').textContent=lbWallets.length;
+  document.getElementById('l-statTx').textContent=lbWallets.reduce((s,w)=>s+(w.txCount||0),0).toLocaleString();
+  document.getElementById('l-statTop').textContent=(sorted[0]?.txCount||0).toLocaleString();
+}
+
+async function addToLb(){
+  const input=document.getElementById('l-addrInput');
+  const addr=input.value.trim();
+  if(!addr) return;
+  if(!ethers.isAddress(addr)){showErr('l-err','Invalid address format.');return;}
+  if(lbWallets.find(w=>w.addr.toLowerCase()===addr.toLowerCase())){showErr('l-err','Already in leaderboard!');return;}
+  const btn=document.getElementById('l-addBtn');
+  btn.innerHTML='<span class="spinner"></span>Fetching…';
+  btn.style.pointerEvents='none';
+  try{
+    const[bal,txCount,code]=await Promise.all([provider.getBalance(addr),provider.getTransactionCount(addr),provider.getCode(addr)]);
+    lbWallets.push({addr,balance:parseFloat(ethers.formatEther(bal)).toFixed(4),txCount:Number(txCount),isContract:code&&code!=='0x'&&code.length>2});
+    saveLb(); renderLb(); input.value='';
+    showToast('Added: '+shortAddr(addr));
+  }catch(e){showErr('l-err','Failed: '+e.message);}
+  btn.textContent='+ Add'; btn.style.pointerEvents='';
+}
+
+async function refreshLb(){
+  if(!lbWallets.length) return;
+  const btn=document.getElementById('l-refreshBtn');
+  btn.textContent='↻ Refreshing…'; btn.style.pointerEvents='none';
+  try{
+    lbWallets=await Promise.all(lbWallets.map(async w=>{
+      const[bal,txCount,code]=await Promise.all([provider.getBalance(w.addr),provider.getTransactionCount(w.addr),provider.getCode(w.addr)]);
+      return{...w,balance:parseFloat(ethers.formatEther(bal)).toFixed(4),txCount:Number(txCount),isContract:code&&code!=='0x'&&code.length>2};
+    }));
+    saveLb(); renderLb(); showToast('Refreshed!');
+  }catch(e){showErr('l-err','Refresh failed: '+e.message);}
+  btn.textContent='↻ Refresh All'; btn.style.pointerEvents='';
+}
+
+document.getElementById('l-addBtn').addEventListener('click',addToLb);
+document.getElementById('l-addrInput').addEventListener('keydown',e=>{if(e.key==='Enter')addToLb();});
+document.getElementById('l-refreshBtn').addEventListener('click',refreshLb);
+document.getElementById('l-clearBtn').addEventListener('click',()=>{
+  if(!lbWallets.length) return;
+  if(!confirm('Clear all wallets?')) return;
+  lbWallets=[]; saveLb(); renderLb(); showToast('Cleared!');
+});
+
+// ── Init ──
+window.addEventListener('resize',drawWave);
+(async()=>{
+  try{
+    provider=new ethers.JsonRpcProvider(RPC,{chainId:5124,name:'seismic-testnet'});
+    startDashboard();
+    renderLb();
+    if(lbWallets.length) refreshLb();
+  }catch(e){ document.getElementById('netStatus').textContent='Offline'; }
+})();
+</script>
+</body>
+</html>
